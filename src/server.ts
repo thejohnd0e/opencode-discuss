@@ -1,5 +1,4 @@
 import { Plugin } from "@opencode/plugin"
-import { Message } from "@opencode/ai/effect"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,6 +6,7 @@ import { DiscussRpc } from "./rpc"
 import { buildHandoff } from "./discussion/handoff"
 import { appendFileSync } from "node:fs"
 import { createTurnRunner, TurnRegistry, type HostEvent, type SessionHost, type TurnMessage } from "./discussion/provider"
+import { contextMessage } from "./discussion/context-messages"
 import { createRunner } from "./discussion/runner"
 import { DEFAULT_RUNNER, defaultPython } from "./paths"
 import { errorShape, explainRefusal, requireConsent, START_ACTION } from "./discussion/consent"
@@ -141,19 +141,13 @@ export default Plugin.define({
         // this request as small as possible in case it is sent before the
         // interrupt lands.
         registry.markTruncated(event.sessionID)
-        event.messages = [Message.user("Stop.")]
+        event.messages = [contextMessage("user", "Stop.")]
         event.system = []
         event.tools = {}
         event.options.maxTokens = MIN_OUTPUT_TOKENS
         return
       }
-      event.messages = request.messages.map((message) =>
-        message.role === "system"
-          ? Message.system(message.content)
-          : message.role === "assistant"
-            ? Message.assistant(message.content)
-            : Message.user(message.content),
-      )
+      event.messages = request.messages.map((message) => contextMessage(message.role, message.content))
       // Participants get only the dialogue: no host instructions and no tools.
       event.system = []
       event.tools = {}
